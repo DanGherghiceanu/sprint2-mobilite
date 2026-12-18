@@ -1,0 +1,56 @@
+# Path B — Cloud Run Job mobilite-etl + Cloud Scheduler mobilite-etl-monthly, northamerica-northeast1, 15 Dec 2026
+# From PowerShell (gcloud) and Cloud Logging. Secrets are injected from Secret Manager; none appears here.
+
+> gcloud run jobs deploy mobilite-etl --source . --service-account mobilite-etl@bixi-517418.iam.gserviceaccount.com `
+    --set-secrets "MONGODB_URI=mobilite-mongo:latest,DATABASE_URL=mobilite-neon:latest" `
+    --set-env-vars "GCS_BUCKET=bixi-517418-mobilite,GCS_PREFIX=bronze" --memory 2Gi --cpu 1 --task-timeout 30m --max-retries 0
+OK Building and creating job... Done.
+Job [mobilite-etl] has successfully been deployed.
+
+> gcloud run jobs execute mobilite-etl --wait
+Execution [mobilite-etl-7lmxq] has successfully completed.
+# Cloud Logging for a successful execution (oldest first):
+Working bronze store: MongoDB Atlas
+gcs: 41 file(s) downloaded from gs://bixi-517418-mobilite/bronze/ to data/bronze/
+silver ← DonneesOuvertes2023.csv [era_c] 60,000 → 60,000 rows; warnings: ['missing end station 2.3% > 2%']
+silver ← DonneesOuvertes2024.csv [era_c] 69,120 → 63,999 rows; warnings: ['duplicate share 7.4% > 5%', 'missing end station 2.3% > 2%']
+silver ← OD_2019_04-06.csv [era_a] 13,210 → 13,173 rows; warnings: none
+silver ← OD_2019_06-11.csv [era_a] 27,290 → 27,206 rows; warnings: none
+silver ← OD_2021.csv [era_b] 50,000 → 49,698 rows; warnings: none
+Working gold store: Neon PostgreSQL
+gold: {'gold.daily_rides': 857, 'gold.hourly_profile': 96, 'gold.station_day': 80449, 'gold.weather_daily': 976, 'gold.weather_hourly': 23414, 'ops.schema_registry': 9, 'ops.dq_results': 186}
+done in 74.5s
+EXIT 0 — pipeline ok
+Container called exit(0).
+
+> gcloud run jobs execute mobilite-etl --wait --args="--from-gcs,--file,data/bronze/_fake/OD_2024_unknown_format.csv,--skip-weather"
+X  Task mobilite-etl-psckt-task0 failed with exit code: 1 and message: The container exited with an error.
+ERROR: (gcloud.run.jobs.execute) The execution failed.
+# Cloud Logging:
+Working bronze store: MongoDB Atlas
+gcs: 41 file(s) downloaded from gs://bixi-517418-mobilite/bronze/ to data/bronze/
+PIPELINE STOPPED: OD_2024_unknown_format.csv: header ['ride_id', 'started_at', 'ended_at', 'start_station_id', 'end_station_id', 'rideable_type'] matches no registered era (already recorded in the manifest as UNKNOWN). Register the new era in schema_registry.py.
+EXIT 1 — stopped by a gate
+Container called exit(1).
+
+# Idempotency: python -m src.report_counts --compare before_pathB (after a second execution, dxhgz)
+table                                before        now  identical
+gold.daily_rides                        857        857  yes
+gold.hourly_profile                      96         96  yes
+gold.station_day                      80449      80449  yes
+gold.weather_daily                      976        976  yes
+gold.weather_hourly                   23414      23414  yes
+ops.schema_registry                       9          9  yes
+ops.dq_results                          149        223  NO (audit log)
+ops.drift_report                         18         18  yes
+SUM(gold.daily_rides.rides)          213577     213577  yes
+
+# Cloud Scheduler: mobilite-etl-monthly, "15 6 1 * *" (America/Toronto), POST
+#   https://run.googleapis.com/v2/projects/bixi-517418/locations/northamerica-northeast1/jobs/mobilite-etl:run
+#   OAuth service account mobilite-etl@bixi-517418.iam.gserviceaccount.com
+> gcloud scheduler jobs run mobilite-etl-monthly ; gcloud run jobs executions list --job mobilite-etl --limit 3
+   EXECUTION           CREATED                  RUN BY
+.  mobilite-etl-98b9z  2026-12-15 17:31:44 UTC  mobilite-etl@bixi-517418.iam.gserviceaccount.com   <- started by the Scheduler (then: Succeeded, exit 0)
+X  mobilite-etl-xbm4w  2026-12-15 17:25:40 UTC  (Dan, manual)                                      <- gated failure
++  mobilite-etl-jqqmx  2026-12-15 17:21:40 UTC  (Dan, manual)
+# Scheduler page: status of last execution Success, next run 1 Jan 2027 06:15:01.

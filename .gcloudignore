@@ -1,0 +1,17 @@
+# What `gcloud run jobs deploy --source .` must NOT upload to Cloud Build.
+# Secrets and data never leave the laptop this way.
+.gcloudignore
+.git
+.gitignore
+.env
+*.env
+.venv/
+venv/
+data/
+notebooks/
+docs/
+tests/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/

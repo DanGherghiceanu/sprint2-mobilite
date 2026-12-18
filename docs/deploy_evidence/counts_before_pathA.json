@@ -1,0 +1,11 @@
+{
+  "gold.daily_rides": 857,
+  "gold.hourly_profile": 96,
+  "gold.station_day": 80449,
+  "gold.weather_daily": 976,
+  "gold.weather_hourly": 23414,
+  "ops.schema_registry": 9,
+  "ops.dq_results": 593,
+  "ops.drift_report": 18,
+  "SUM(gold.daily_rides.rides)": 213577
+}

@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-15T14:43:42.639061+00:00",
+  "seed": 977,
+  "note": "counts of defects planted by src/make_sample_data.py",
+  "planted": {
+    "era_a_duration_over_2h": 120,
+    "era_a_cross_file_duplicates": 500,
+    "era_a_station_latlon_swapped": {
+      "station_code": 6016,
+      "rides_touching_it": 929
+    },
+    "era_a_capitalised_Code_header": "Stations_2019.csv",
+    "era_b_end_before_start": 300,
+    "era_b_outage_gap_days": [
+      "2021-07-12",
+      "2021-07-13",
+      "2021-07-14"
+    ],
+    "era_c_2023": {
+      "station_name_variants": 4800,
+      "start_coords_zero_zero": 150,
+      "missing_end_station": 1380,
+      "member_flag": "absent (column does not exist from 2022)"
+    },
+    "era_c_2024": {
+      "station_name_variants": 5120,
+      "start_coords_zero_zero": 150,
+      "missing_end_station": 1472,
+      "reexport_duplicate_rows": 5120,
+      "member_flag": "absent (column does not exist from 2022)"
+    },
+    "fake_unknown_header_file": "data/bronze/_fake/OD_2024_unknown_format.csv",
+    "weather": {
+      "missing_hours": {
+        "month": "2021-07",
+        "hours": 6
+      },
+      "refetch_overlap": {
+        "month": "2023-08",
+        "duplicate_hours": 24
+      },
+      "dst_fall_back": "November files contain the repeated 01:00 (25-hour day): 2019-11-03, 2021-11-07, 2023-11-05, 2024-11-03",
+      "files": 32
+    },
+    "member_flag_disappears": "era_c (2023, 2024) has no is_member column"
+  }
+}

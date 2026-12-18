@@ -1,0 +1,55 @@
+# Path A — VM mobilite-vm (Ubuntu 24.04, e2-medium, northamerica-northeast1-a), 17 Dec 2026, VM clock America/Toronto
+# Copied from the SSH session. No secret appears: run_etl.sh reads them from Secret Manager and never prints them.
+
+$ ./deploy/run_etl.sh; echo "exit code: $?"
+===== 2026-12-17 09:52:00 EST start: --from-gcs --sample
+Working bronze store: MongoDB Atlas
+gcs: 41 file(s) downloaded from gs://bixi-517418-mobilite/bronze/ to data/bronze/
+silver ← DonneesOuvertes2023.csv [era_c] 60,000 → 60,000 rows; warnings: ['missing end station 2.3% > 2%']
+silver ← DonneesOuvertes2024.csv [era_c] 69,120 → 63,999 rows; warnings: ['duplicate share 7.4% > 5%', 'missing end station 2.3% > 2%']
+silver ← OD_2019_04-06.csv [era_a] 13,210 → 13,173 rows; warnings: none
+silver ← OD_2019_06-11.csv [era_a] 27,290 → 27,206 rows; warnings: none
+silver ← OD_2021.csv [era_b] 50,000 → 49,698 rows; warnings: none
+Working gold store: Neon PostgreSQL
+gold: {'gold.daily_rides': 857, 'gold.hourly_profile': 96, 'gold.station_day': 80449, 'gold.weather_daily': 976, 'gold.weather_hourly': 23414, 'ops.schema_registry': 9, 'ops.dq_results': 556}
+done in 60.5s
+EXIT 0 — pipeline ok
+===== 2026-12-17 09:53:04 EST end: exit 0
+exit code: 0
+
+$ ./deploy/run_etl.sh --from-gcs --file data/bronze/_fake/OD_2024_unknown_format.csv --skip-weather; echo "exit code: $?"
+===== 2026-12-17 09:54:02 EST start: --from-gcs --file data/bronze/_fake/OD_2024_unknown_format.csv --skip-weather
+Working bronze store: MongoDB Atlas
+gcs: 0 file(s) downloaded from gs://bixi-517418-mobilite/bronze/ to data/bronze/
+PIPELINE STOPPED: OD_2024_unknown_format.csv: header ['ride_id', 'started_at', 'ended_at', 'start_station_id', 'end_station_id', 'rideable_type'] matches no registered era (already recorded in the manifest as UNKNOWN). Register the new era in schema_registry.py.
+EXIT 1 — stopped by a gate
+===== 2026-12-17 09:54:06 EST end: exit 1
+exit code: 1
+
+# cron (test line */10, started by cron, not by hand) — tail of logs/cron.log
+Working gold store: Neon PostgreSQL
+gold: {'gold.daily_rides': 857, ..., 'ops.dq_results': 593}
+done in 59.7s
+EXIT 0 — pipeline ok
+===== 2026-12-17 10:11:10 EST end: exit 0
+
+$ cat logs/runs.log
+2026-12-17 09:53:04 EST exit=0 args=--from-gcs --sample
+2026-12-17 09:54:06 EST exit=1 args=--from-gcs --file data/bronze/_fake/OD_2024_unknown_format.csv --skip-weather
+2026-12-17 10:11:10 EST exit=0 args=--from-gcs --sample
+
+$ crontab -l   (comments removed)
+# Mobilité ETL — 06:15 on the 1st of each month, America/Toronto (VM clock)
+15 6 1 * * cd $HOME/mobilite && ./deploy/run_etl.sh >> logs/cron.log 2>&1
+
+# Idempotency, from the laptop: python -m src.report_counts --compare before_pathA
+table                                before        now  identical
+gold.daily_rides                        857        857  yes
+gold.hourly_profile                      96         96  yes
+gold.station_day                      80449      80449  yes
+gold.weather_daily                      976        976  yes
+gold.weather_hourly                   23414      23414  yes
+ops.schema_registry                       9          9  yes
+ops.dq_results                          593        630  NO (audit log)
+ops.drift_report                         18         18  yes
+SUM(gold.daily_rides.rides)          213577     213577  yes
